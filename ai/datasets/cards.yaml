@@ -1,0 +1,123 @@
+# Nivara Bank (FICTIONAL) credit card catalog. Single source of truth for card figures.
+# Fees are in INR and exclude 18% GST. Income figures are gross annual income.
+# CIBIL bands, ordered: no_history < lt_650 < 650_699 < 700_749 < 750_plus
+version: 1
+cards:
+  - slug: spark
+    name: Nivara Spark
+    tier: entry
+    joining_fee_inr: 0
+    annual_fee_inr: 0
+    fee_waiver_spend_inr: null
+    finance_charge_monthly_pct: 3.75
+    rewards:
+      - { category: all_spends, description: "1% cashback on all spends, up to ₹500 cashback per month", rate_pct: 1.0, monthly_cap_inr: 500 }
+    benefits:
+      - "Lifetime free: no joining or annual fee"
+      - "FD-backed option: get a card against a Nivara fixed deposit of ₹20,000 or more, with a limit of up to 90% of the FD"
+      - "Helps build a credit history when used and repaid on time"
+      - "Free add-on card for one family member"
+    eligibility:
+      min_age: 18
+      max_age: 65
+      min_annual_income_inr: 180000
+      min_cibil_band: null
+      allowed_employment: [salaried, self_employed, student, retired, homemaker, other]
+      fd_backed_option: true
+    best_for: [first_card, new_to_credit, students, low_fees]
+
+  - slug: cashback-plus
+    name: Nivara Cashback+
+    tier: mid
+    joining_fee_inr: 499
+    annual_fee_inr: 499
+    fee_waiver_spend_inr: 150000
+    finance_charge_monthly_pct: 3.75
+    rewards:
+      - { category: online_shopping, description: "5% cashback on online spends, up to ₹1,500 cashback per month", rate_pct: 5.0, monthly_cap_inr: 1500 }
+      - { category: offline, description: "1% cashback on all other spends, no cap", rate_pct: 1.0, monthly_cap_inr: null }
+    benefits:
+      - "Cashback credited automatically to the statement, no redemption needed"
+      - "Annual fee waived on ₹1.5 lakh spend in the card year"
+      - "1% fuel surcharge waiver on transactions between ₹400 and ₹4,000, up to ₹100 per month"
+    eligibility:
+      min_age: 21
+      max_age: 60
+      min_annual_income_inr: 300000
+      min_cibil_band: "700_749"
+      allowed_employment: [salaried, self_employed]
+      fd_backed_option: false
+    best_for: [online_shopping, cashback, entertainment]
+
+  - slug: everyday
+    name: Nivara Everyday
+    tier: mid
+    joining_fee_inr: 999
+    annual_fee_inr: 999
+    fee_waiver_spend_inr: 200000
+    finance_charge_monthly_pct: 3.75
+    rewards:
+      - { category: groceries_utilities, description: "5 reward points per ₹100 on groceries and utility bills", rate_pct: null, monthly_cap_inr: null }
+      - { category: other, description: "1 reward point per ₹100 on all other spends", rate_pct: null, monthly_cap_inr: null }
+    benefits:
+      - "1% fuel surcharge waiver on transactions between ₹400 and ₹5,000, up to ₹250 per month"
+      - "Each reward point is worth ₹0.25 against statement credit"
+      - "Annual fee waived on ₹2 lakh spend in the card year"
+      - "Up to 3 free add-on cards for family members"
+    eligibility:
+      min_age: 21
+      max_age: 60
+      min_annual_income_inr: 300000
+      min_cibil_band: "700_749"
+      allowed_employment: [salaried, self_employed]
+      fd_backed_option: false
+    best_for: [groceries, fuel, utilities, family]
+
+  - slug: voyager
+    name: Nivara Voyager
+    tier: travel
+    joining_fee_inr: 2999
+    annual_fee_inr: 2999
+    fee_waiver_spend_inr: 400000
+    finance_charge_monthly_pct: 3.75
+    rewards:
+      - { category: all_spends, description: "4 air miles per ₹100 spent, transferable to partner airlines at 1:1", rate_pct: null, monthly_cap_inr: null }
+      - { category: travel, description: "8 air miles per ₹100 on flights and hotels booked through Nivara Travel", rate_pct: null, monthly_cap_inr: null }
+    benefits:
+      - "8 complimentary domestic and 4 international airport lounge visits per year"
+      - "Low forex markup of 1.99% on international spends"
+      - "Complimentary travel insurance cover up to ₹50 lakh for air accidents"
+      - "Welcome benefit: 5,000 air miles on spending ₹50,000 within 60 days"
+    eligibility:
+      min_age: 23
+      max_age: 60
+      min_annual_income_inr: 900000
+      min_cibil_band: "750_plus"
+      allowed_employment: [salaried, self_employed]
+      fd_backed_option: false
+    best_for: [travel_international, travel_domestic, lounge, forex]
+
+  - slug: signature
+    name: Nivara Signature
+    tier: premium
+    joining_fee_inr: 10000
+    annual_fee_inr: 10000
+    fee_waiver_spend_inr: 1000000
+    finance_charge_monthly_pct: 3.75
+    rewards:
+      - { category: all_spends, description: "5 reward points per ₹100 spent; each point worth ₹1 on flights and hotels", rate_pct: null, monthly_cap_inr: null }
+    benefits:
+      - "Unlimited domestic and international airport lounge access for the primary cardholder"
+      - "Lowest forex markup of 0.99%"
+      - "4 complimentary golf rounds per year"
+      - "24x7 concierge service"
+      - "Welcome benefit: luxury hotel voucher worth ₹10,000"
+    eligibility:
+      min_age: 25
+      max_age: 65
+      min_annual_income_inr: 2400000
+      min_cibil_band: "750_plus"
+      min_cibil_note: "780 or above"
+      allowed_employment: [salaried, self_employed]
+      fd_backed_option: false
+    best_for: [premium, travel_international, lounge, concierge, dining]

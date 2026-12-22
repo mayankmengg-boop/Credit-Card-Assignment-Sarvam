@@ -1,0 +1,90 @@
+# Local stack: `cp .env.example .env`, fill in OPENAI_API_KEY, then `docker compose up --build`.
+# App: http://localhost:5173   API docs: http://localhost:8000/docs
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: nivara
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nivara}
+      POSTGRES_DB: nivara
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nivara -d nivara"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  adminer:
+    image: michalhosna/adminer:4.8.1-en_v1
+    ports:
+      - "${BACKEND_ADMINER_PORT:-8081}:8080" # Expose Adminer's web interface
+    environment:
+      ADMINER_SERVER: db
+    depends_on:
+      - db # Ensure Adminer starts after postgres
+    links:
+      - db # Link to the postgres service for DNS resolution
+    env_file:
+      - .env
+  livekit:
+    image: livekit/livekit-server:latest
+    # Dev mode: single UDP port (7882) + TCP fallback (7881). The node IP must be reachable by the browser.
+    command: --dev --bind 0.0.0.0 --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://nivara:${POSTGRES_PASSWORD:-nivara}@db:5432/nivara
+    ports:
+      - "8000:8000"
+    depends_on:
+      db: { condition: service_healthy }
+
+  agent:
+    build: { context: ., dockerfile: agent/Dockerfile }
+    env_file: .env
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      BACKEND_INTERNAL_URL: http://backend:8000
+    depends_on:
+      backend: { condition: service_healthy }
+      livekit: { condition: service_started }
+    restart: unless-stopped
+
+  # `make eval` / `docker compose --profile eval run --rm evals`: 15 scripted text-mode scenarios.
+  evals:
+    profiles: ["eval"]
+    build: { context: ., dockerfile: agent/Dockerfile }
+    env_file: .env
+    environment:
+      EVAL_BACKEND_URL: http://backend:8000
+    user: "${EVAL_UID:-1000}:${EVAL_GID:-1000}"
+    volumes:
+      - ./ai/evaluators/reports:/app/ai/evaluators/reports
+    working_dir: /app/agent
+    entrypoint: ["python", "/app/ai/evaluators/run_evals.py"]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  frontend:
+    build: { context: ./frontend }
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

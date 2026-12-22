@@ -1,0 +1,759 @@
+openapi: 3.1.0
+info:
+  title: Nivara Bank Voice Card Advisor API
+  version: 0.4.0
+  description: |
+    Contract for the SPA (`/api/v1`) and the agent worker (`/internal/v1`).
+    Errors: RFC 9457 problem+json, see errors.md. All timestamps are RFC 3339 UTC.
+    Pagination: `page` (1-based, default 1) and `page_size` (default 20, max 100).
+    Mutating `/api/v1` requests must send the header `X-Requested-With: nivara-spa`.
+servers:
+  - url: http://localhost:8000
+
+tags:
+  - name: health
+  - name: auth
+  - name: me
+  - name: call-sessions
+  - name: cards
+  - name: admin
+  - name: internal
+
+security:
+  - cookieAuth: []
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      security: []
+      summary: Liveness
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+  /readyz:
+    get:
+      tags: [health]
+      security: []
+      summary: Readiness (DB reachable, migrations applied, seed present)
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  # ---------------- Auth ----------------
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      security: []
+      summary: Create an email/password account and sign in
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RegisterRequest" } } }
+      responses:
+        "201":
+          description: Created; session cookie set
+          headers: { Set-Cookie: { schema: { type: string }, description: "nb_session=<jwt>; HttpOnly; SameSite=Lax; Path=/" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/User" } } }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Sign in with email/password
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LoginRequest" } } }
+      responses:
+        "200":
+          description: Signed in; session cookie set
+          content: { application/json: { schema: { $ref: "#/components/schemas/User" } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Clear session cookie
+      responses:
+        "204": { description: Signed out }
+  /api/v1/auth/providers:
+    get:
+      tags: [auth]
+      security: []
+      summary: Sign-in methods this deployment offers (the SPA hides the Google button when false)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [password, google], properties: { password: { type: boolean }, google: { type: boolean } } }
+  /api/v1/auth/google/login:
+    get:
+      tags: [auth]
+      security: []
+      summary: Begin Google OIDC (state + PKCE)
+      parameters:
+        - { name: next, in: query, required: false, schema: { type: string, pattern: "^/[A-Za-z0-9/_-]*$" }, description: "SPA path to return to (same-origin only)" }
+      responses:
+        "302": { description: "Redirect to Google (sets the short-lived httpOnly nb_oauth flow cookie: state, nonce, PKCE verifier, next). When Google isn't configured → FRONTEND_ORIGIN/login?error=oauth_unavailable" }
+  /api/v1/auth/google/callback:
+    get:
+      tags: [auth]
+      security: []
+      summary: Google OIDC callback
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string }, description: "Set by Google when the user cancels" }
+      responses:
+        "302": { description: "Success → FRONTEND_ORIGIN + next (cookie set); failure → /login?error=oauth_failed" }
+
+  /api/v1/me:
+    get:
+      tags: [me]
+      summary: Current user
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  # ---------------- Call sessions ----------------
+  /api/v1/call-sessions:
+    post:
+      tags: [call-sessions]
+      summary: Create a call session, LiveKit room, join token and agent dispatch
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/CallSessionCreated" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [call-sessions]
+      summary: List my sessions (metadata only)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CallSessionPage" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/call-sessions/{session_id}/end:
+    post:
+      tags: [call-sessions]
+      summary: End my session (idempotent if already ended)
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      responses:
+        "200": { description: Ended, content: { application/json: { schema: { $ref: "#/components/schemas/CallSessionSummary" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  # ---------------- Cards ----------------
+  /api/v1/cards:
+    get:
+      tags: [cards]
+      summary: Active card catalog
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CardProduct" } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/cards/{slug}:
+    get:
+      tags: [cards]
+      summary: One card
+      parameters: [ { $ref: "#/components/parameters/CardSlug" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CardProduct" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  # ---------------- Admin ----------------
+  /api/v1/admin/stats:
+    get:
+      tags: [admin]
+      summary: Dashboard counts
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminStats" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/admin/leads:
+    get:
+      tags: [admin]
+      summary: List leads (newest first)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/LeadStatus" } }
+        - { name: lead_type, in: query, schema: { $ref: "#/components/schemas/LeadType" } }
+        - { name: card_slug, in: query, schema: { type: string } }
+        - { name: created_from, in: query, schema: { type: string, format: date-time } }
+        - { name: created_to, in: query, schema: { type: string, format: date-time } }
+        - { name: q, in: query, description: "Search name, phone digits or reference (min 2 chars)", schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LeadPage" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/admin/leads/{lead_id}:
+    get:
+      tags: [admin]
+      summary: Lead detail
+      parameters: [ { $ref: "#/components/parameters/LeadId" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Lead" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [admin]
+      summary: Update status and/or notes
+      parameters: [ { $ref: "#/components/parameters/LeadId" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LeadUpdate" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Lead" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { description: "invalid_status_transition; body adds allowed[] (the statuses reachable from the current one)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/admin/sessions:
+    get:
+      tags: [admin]
+      summary: List sessions (newest first)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/SessionStatus" } }
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
+        - { name: created_from, in: query, schema: { type: string, format: date-time } }
+        - { name: created_to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminSessionPage" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/admin/sessions/{session_id}:
+    get:
+      tags: [admin]
+      summary: Session detail with profile, transcript and trace
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminSessionDetail" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      summary: List users
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: q, in: query, description: "Search email or name", schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserPage" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  # ---------------- Internal (agent worker) ----------------
+  /internal/v1/sessions/{session_id}/context:
+    get:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Session bootstrap for the agent (user first name, email, limits, prompt version)
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AgentSessionContext" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /internal/v1/sessions/{session_id}/status:
+    post:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Lifecycle transition (active / ended / failed) plus usage
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SessionStatusUpdate" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CallSessionSummary" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /internal/v1/sessions/{session_id}/events:
+    post:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Append transcript turns and trace events (idempotent on (session_id, kind, seq))
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EventBatch" } } }
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { type: object, properties: { accepted: { type: integer }, duplicates: { type: integer } } } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /internal/v1/sessions/{session_id}/profile:
+    patch:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Merge needs-profile fields (null clears the field; absent keeps it)
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NeedsProfile" } } }
+      responses:
+        "200": { description: Merged profile, content: { application/json: { schema: { $ref: "#/components/schemas/NeedsProfile" } } } }
+        "422": { $ref: "#/components/responses/Problem" }
+  /internal/v1/sessions/{session_id}/recommendations:
+    post:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Rules-based card ranking from the stored profile; records recommended_card_slug. 409 session_not_active outside the write window
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { priority: { type: string, maxLength: 100, description: "e.g. 'lowest fees', 'travel'" } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RecommendationResult" } } } }
+  /internal/v1/sessions/{session_id}/eligibility:
+    post:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Indicative eligibility for a card using the stored profile
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [card_slug], properties: { card_slug: { type: string } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EligibilityResult" } } } }
+        "422": { $ref: "#/components/responses/Problem" }
+  /internal/v1/kb/search:
+    post:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Vector search over the FAQ knowledge base
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/KbSearchRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/KbSearchResult" } } } }
+        "502": { $ref: "#/components/responses/Problem" }
+  /internal/v1/cards:
+    get:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Active card catalog (same shape as /api/v1/cards)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/CardProduct" } } } } } } }
+  /internal/v1/sessions/{session_id}/leads:
+    post:
+      tags: [internal]
+      security: [ { internalToken: [] } ]
+      summary: Create or update (dedupe) a lead for the session's user
+      parameters: [ { $ref: "#/components/parameters/SessionId" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LeadCreate" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/LeadCreated" } } } }
+        "200": { description: Existing open lead updated, content: { application/json: { schema: { $ref: "#/components/schemas/LeadCreated" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    cookieAuth: { type: apiKey, in: cookie, name: nb_session }
+    internalToken: { type: apiKey, in: header, name: X-Internal-Token }
+
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    SessionId: { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+    LeadId: { name: lead_id, in: path, required: true, schema: { type: string, format: uuid } }
+    CardSlug: { name: slug, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{2,40}$" } }
+
+  responses:
+    Problem:
+      description: Error (see errors.md)
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          items: { type: object, required: [field, message], properties: { field: { type: string }, message: { type: string } } }
+        suggested_windows:
+          type: array
+          description: Only for invalid_callback_window
+          items: { $ref: "#/components/schemas/TimeWindow" }
+    Health:
+      type: object
+      properties: { status: { type: string, enum: [ok, degraded] }, version: { type: string } }
+
+    PageMeta:
+      type: object
+      required: [page, page_size, total]
+      properties: { page: { type: integer }, page_size: { type: integer }, total: { type: integer } }
+
+    # --- identity ---
+    Role: { type: string, enum: [customer, admin] }
+    User:
+      type: object
+      required: [id, email, full_name, role, auth_providers, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        auth_providers: { type: array, items: { type: string, enum: [password, google] } }
+        created_at: { type: string, format: date-time }
+        last_login_at: { type: [string, "null"], format: date-time }
+    RegisterRequest:
+      type: object
+      required: [email, full_name, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        full_name: { type: string, minLength: 2, maxLength: 100 }
+        password: { type: string, minLength: 8, maxLength: 128, description: "≥1 letter and ≥1 digit" }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1, maxLength: 128 }
+
+    # --- sessions ---
+    SessionStatus: { type: string, enum: [created, active, ended, failed, expired] }
+    EndReason: { type: string, enum: [user_hangup, agent_end, max_duration, disconnect, error, expired] }
+    CallSessionCreated:
+      type: object
+      required: [session_id, room_name, livekit_url, token, token_expires_at, max_duration_seconds]
+      properties:
+        session_id: { type: string, format: uuid }
+        room_name: { type: string, example: "call-6f1c..." }
+        livekit_url: { type: string, example: "ws://localhost:7880" }
+        token: { type: string, description: "LiveKit JWT scoped to this room" }
+        token_expires_at: { type: string, format: date-time }
+        max_duration_seconds: { type: integer, example: 600 }
+    CallSessionSummary:
+      type: object
+      required: [id, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/SessionStatus" }
+        end_reason: { oneOf: [ { $ref: "#/components/schemas/EndReason" }, { type: "null" } ] }
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        ended_at: { type: [string, "null"], format: date-time }
+        duration_seconds: { type: [integer, "null"] }
+        recommended_card_slug: { type: [string, "null"] }
+    CallSessionPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/CallSessionSummary" } } }
+
+    # --- profile ---
+    NeedsProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        employment_type: { type: [string, "null"], enum: [salaried, self_employed, student, retired, homemaker, other, null] }
+        annual_income_inr: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        age: { type: [integer, "null"], minimum: 18, maximum: 100 }
+        city: { type: [string, "null"], maxLength: 80 }
+        spend_categories:
+          type: [array, "null"]
+          items: { type: string, enum: [online_shopping, travel_domestic, travel_international, dining, fuel, groceries, utilities, entertainment] }
+          uniqueItems: true
+        travel_frequency: { type: [string, "null"], enum: [rarely, few_times_year, monthly_plus, null] }
+        existing_cards_count: { type: [integer, "null"], minimum: 0, maximum: 50 }
+        cibil_band: { type: [string, "null"], enum: [no_history, lt_650, "650_699", "700_749", "750_plus", unknown, null] }
+        primary_goal: { type: [string, "null"], maxLength: 200 }
+        updated_at: { type: string, format: date-time, readOnly: true }
+
+    # --- product ---
+    CardProduct:
+      type: object
+      required: [slug, name, tier, joining_fee_inr, annual_fee_inr, finance_charge_monthly_pct, rewards, benefits, eligibility, best_for]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        tier: { type: string, enum: [entry, mid, travel, premium] }
+        joining_fee_inr: { type: integer, minimum: 0 }
+        annual_fee_inr: { type: integer, minimum: 0 }
+        fee_waiver_spend_inr: { type: [integer, "null"] }
+        fees_exclude_gst: { type: boolean, default: true }
+        finance_charge_monthly_pct: { type: number, example: 3.75 }
+        rewards:
+          type: array
+          items:
+            type: object
+            required: [category, description]
+            properties:
+              category: { type: string }
+              description: { type: string, example: "5% cashback on online spends" }
+              rate_pct: { type: [number, "null"] }
+              monthly_cap_inr: { type: [integer, "null"] }
+        benefits: { type: array, items: { type: string } }
+        eligibility:
+          type: object
+          required: [min_age, max_age]
+          properties:
+            min_age: { type: integer }
+            max_age: { type: integer }
+            min_annual_income_inr: { type: [integer, "null"] }
+            min_cibil_band: { type: [string, "null"] }
+            allowed_employment: { type: array, items: { type: string } }
+            fd_backed_option: { type: boolean }
+        best_for: { type: array, items: { type: string } }
+
+    RecommendationResult:
+      type: object
+      required: [items, missing_profile_fields]
+      properties:
+        items:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [slug, name, score, reasons, eligibility_status]
+            properties:
+              slug: { type: string }
+              name: { type: string }
+              score: { type: number, minimum: 0, maximum: 1 }
+              reasons: { type: array, items: { type: string } }
+              eligibility_status: { $ref: "#/components/schemas/EligibilityStatus" }
+        missing_profile_fields: { type: array, items: { type: string } }
+
+    EligibilityStatus: { type: string, enum: [likely_eligible, likely_ineligible, insufficient_info] }
+    EligibilityResult:
+      type: object
+      required: [card_slug, status, unmet, missing, disclaimer]
+      properties:
+        card_slug: { type: string }
+        status: { $ref: "#/components/schemas/EligibilityStatus" }
+        unmet: { type: array, items: { type: object, properties: { criterion: { type: string }, required: { type: string }, actual: { type: string } } } }
+        missing: { type: array, items: { type: string } }
+        notes: { type: array, items: { type: string }, description: "Caveats to mention, e.g. eligibility via the FD-backed option, or a stricter CIBIL note" }
+        alternatives: { type: array, items: { type: string }, description: "Slugs the profile likely meets (only when status is not likely_eligible)" }
+        disclaimer: { type: string, example: "Indicative only; final approval is subject to verification by Nivara Bank." }
+
+    KbSearchRequest:
+      type: object
+      required: [query]
+      additionalProperties: false
+      properties:
+        query: { type: string, minLength: 2, maxLength: 500 }
+        card_slug: { type: [string, "null"] }
+        top_k: { type: integer, minimum: 1, maximum: 5, default: 3 }
+    KbSearchResult:
+      type: object
+      required: [items, below_threshold]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, category, question, answer, score]
+            properties:
+              id: { type: string }
+              category: { type: string }
+              card_slug: { type: [string, "null"] }
+              question: { type: string }
+              answer: { type: string }
+              score: { type: number }
+        below_threshold: { type: boolean, description: "True when no item met KB_MIN_SCORE (items then empty)" }
+
+    # --- leads ---
+    LeadType: { type: string, enum: [application, callback] }
+    LeadStatus: { type: string, enum: [new, contacted, converted, closed] }
+    TimeWindow:
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+    LeadCreate:
+      type: object
+      required: [lead_type, full_name, phone, city, consent_confirmed, summary]
+      additionalProperties: false
+      description: |
+        Rules: application ⇒ card_slug required. callback ⇒ callback_window required:
+        start ≥ now+1h, ≤ now+14d, Mon–Sat 10:00–19:00 IST, 30–120 min long.
+        phone is normalised to +91XXXXXXXXXX (accepts 10 digits, 0-prefixed, +91/91-prefixed).
+      properties:
+        lead_type: { $ref: "#/components/schemas/LeadType" }
+        card_slug: { type: [string, "null"] }
+        full_name: { type: string, minLength: 2, maxLength: 100 }
+        phone: { type: string, maxLength: 20 }
+        email: { type: [string, "null"], format: email, description: "Defaults to account email" }
+        city: { type: string, minLength: 2, maxLength: 80 }
+        consent_confirmed: { type: boolean, description: "Must be true; false → 422 consent_required (no lead is stored)" }
+        callback_window: { oneOf: [ { $ref: "#/components/schemas/TimeWindow" }, { type: "null" } ] }
+        summary: { type: string, minLength: 10, maxLength: 500 }
+    LeadCreated:
+      type: object
+      required: [id, reference, outcome, status]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string, pattern: "^NB-[0-9A-HJKMNP-TV-Z]{6}$" }
+        outcome: { type: string, enum: [created, updated] }
+        status: { $ref: "#/components/schemas/LeadStatus" }
+        lead_type: { $ref: "#/components/schemas/LeadType" }
+        next_steps: { type: string, example: "An advisor will call within 2 working days." }
+    Lead:
+      type: object
+      required: [id, reference, user_id, lead_type, full_name, phone_e164, email, city, consent_contact, consent_text_version, consent_captured_at, summary, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string }
+        user_id: { type: string, format: uuid }
+        user_email: { type: string, format: email }
+        session_id: { type: [string, "null"], format: uuid }
+        session_transcript_available: { type: boolean }
+        lead_type: { $ref: "#/components/schemas/LeadType" }
+        card_slug: { type: [string, "null"] }
+        card_name: { type: [string, "null"] }
+        full_name: { type: string }
+        phone_e164: { type: string, pattern: "^\\+91[6-9]\\d{9}$" }
+        email: { type: string, format: email }
+        city: { type: string }
+        employment_type: { type: [string, "null"] }
+        annual_income_inr: { type: [integer, "null"] }
+        callback_window: { oneOf: [ { $ref: "#/components/schemas/TimeWindow" }, { type: "null" } ] }
+        consent_contact: { type: boolean, const: true }
+        consent_text_version: { type: string }
+        consent_captured_at: { type: string, format: date-time }
+        summary: { type: string }
+        status: { $ref: "#/components/schemas/LeadStatus" }
+        admin_notes: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        status_changed_at: { type: [string, "null"], format: date-time }
+    LeadUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        status: { $ref: "#/components/schemas/LeadStatus" }
+        admin_notes: { type: [string, "null"], maxLength: 2000 }
+    LeadPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/Lead" } } }
+
+    # --- conversation content ---
+    TranscriptTurn:
+      type: object
+      required: [seq, speaker, text, occurred_at]
+      properties:
+        seq: { type: integer, minimum: 0 }
+        speaker: { type: string, enum: [user, agent] }
+        text: { type: string, maxLength: 8000 }
+        interrupted: { type: boolean, default: false }
+        occurred_at: { type: string, format: date-time }
+    TraceEvent:
+      type: object
+      required: [seq, type, occurred_at]
+      properties:
+        seq: { type: integer, minimum: 0 }
+        type: { type: string, enum: [tool_call, tool_result, state_change, metrics, error, guardrail] }
+        name: { type: [string, "null"], maxLength: 100 }
+        payload: { type: object, description: "≤ 32 KB JSON" }
+        latency_ms: { type: [integer, "null"] }
+        occurred_at: { type: string, format: date-time }
+    EventBatch:
+      type: object
+      additionalProperties: false
+      properties:
+        transcript: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/TranscriptTurn" } }
+        trace: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/TraceEvent" } }
+    SessionStatusUpdate:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [active, ended, failed] }
+        end_reason: { oneOf: [ { $ref: "#/components/schemas/EndReason" }, { type: "null" } ] }
+        model: { type: [string, "null"] }
+        voice: { type: [string, "null"] }
+        prompt_version: { type: [string, "null"] }
+        usage:
+          type: [object, "null"]
+          properties:
+            input_audio_tokens: { type: integer }
+            output_audio_tokens: { type: integer }
+            input_text_tokens: { type: integer }
+            output_text_tokens: { type: integer }
+            duration_seconds: { type: integer }
+    AgentSessionContext:
+      type: object
+      required: [session_id, user_first_name, user_email, max_duration_seconds, warning_at_seconds]
+      properties:
+        session_id: { type: string, format: uuid }
+        user_first_name: { type: string }
+        user_full_name: { type: string }
+        user_email: { type: string, format: email }
+        max_duration_seconds: { type: integer }
+        warning_at_seconds: { type: integer }
+        consent_text_version: { type: string }
+        now_ist: { type: string, format: date-time, description: "For resolving 'tomorrow 4pm'" }
+
+    # --- admin views ---
+    AdminSessionRow:
+      allOf:
+        - $ref: "#/components/schemas/CallSessionSummary"
+        - type: object
+          properties:
+            user_id: { type: string, format: uuid }
+            user_email: { type: string, format: email }
+            lead_count: { type: integer }
+            transcript_purged_at: { type: [string, "null"], format: date-time }
+    AdminSessionPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/AdminSessionRow" } } }
+    AdminSessionDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminSessionRow"
+        - type: object
+          properties:
+            model: { type: [string, "null"] }
+            voice: { type: [string, "null"] }
+            prompt_version: { type: [string, "null"] }
+            usage: { type: [object, "null"] }
+            profile: { oneOf: [ { $ref: "#/components/schemas/NeedsProfile" }, { type: "null" } ] }
+            transcript: { type: array, items: { $ref: "#/components/schemas/TranscriptTurn" } }
+            trace: { type: array, items: { $ref: "#/components/schemas/TraceEvent" } }
+            leads: { type: array, items: { $ref: "#/components/schemas/LeadCreated" } }
+    AdminUserRow:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          properties: { session_count: { type: integer }, lead_count: { type: integer } }
+    AdminUserPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/AdminUserRow" } } }
+    AdminStats:
+      type: object
+      properties:
+        sessions_today: { type: integer }
+        sessions_last_7d: { type: integer }
+        avg_duration_seconds_7d: { type: [number, "null"] }
+        leads_by_status: { type: object, additionalProperties: { type: integer } }
+        leads_by_card: { type: object, additionalProperties: { type: integer } }
+        leads_by_type: { type: object, additionalProperties: { type: integer } }

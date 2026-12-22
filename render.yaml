@@ -1,0 +1,49 @@
+# Render Blueprint for the backend (FastAPI). See DEPLOYMENT.md, step 3.
+# Render → New → Blueprint → pick this repo. Values marked `sync: false` are asked for on first deploy.
+services:
+  - type: web
+    name: nivara-backend
+    runtime: docker
+    plan: free
+    region: singapore           # nearest to India; put the Supabase project in the same region
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .            # the image needs ai/datasets from the repo root
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: EMBEDDINGS_PROVIDER
+        value: openai
+      - key: OPENAI_EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: AGENT_NAME
+        value: nivara-sales
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_API_TOKEN
+        generateValue: true     # copy this value into the agent's secrets (DEPLOYMENT.md, step 4)
+      - key: DATABASE_URL
+        sync: false             # Supabase *session pooler* URL, postgresql+asyncpg://...:5432/postgres?ssl=require
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: LIVEKIT_PUBLIC_URL
+        sync: false             # wss://<project>.livekit.cloud
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false             # https://<site>.netlify.app (no trailing slash)
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

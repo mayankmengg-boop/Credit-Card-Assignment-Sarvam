@@ -1,0 +1,363 @@
+# Nivara Bank (FICTIONAL) credit card FAQ knowledge base.
+# All policies and figures are invented for a demo. Not real financial information.
+# card_slug: null means the article applies to all Nivara credit cards.
+version: 1
+articles:
+  # ---------------- Fees & charges ----------------
+  - id: fees-late-payment
+    category: fees
+    card_slug: null
+    question: What is the late payment fee?
+    answer: >-
+      A late payment fee applies only if the minimum amount due is not paid by the due date. It depends on the
+      total amount due: nothing for amounts up to ₹100, ₹100 for ₹101 to ₹500, ₹500 for ₹501 to ₹5,000,
+      ₹750 for ₹5,001 to ₹10,000, and ₹1,200 above ₹10,000. GST of 18% applies on fees.
+
+  - id: fees-finance-charge
+    category: fees
+    card_slug: null
+    question: What interest rate do Nivara credit cards charge?
+    answer: >-
+      If you do not pay the full statement balance, a finance charge of 3.75% per month (45% per annum) applies
+      on the outstanding balance from the transaction date. Paying the full amount due by the due date means
+      you pay no interest on purchases.
+
+  - id: fees-minimum-due
+    category: billing
+    card_slug: null
+    question: What happens if I pay only the minimum amount due?
+    answer: >-
+      Paying the minimum amount due (5% of the outstanding or ₹200, whichever is higher, plus any EMIs and fees)
+      avoids a late fee and keeps your account in good standing. However, you lose the interest-free period:
+      interest at 3.75% per month is charged on the unpaid balance and on new purchases until the full balance is cleared.
+
+  - id: fees-cash-advance
+    category: fees
+    card_slug: null
+    question: Can I withdraw cash using my credit card and what does it cost?
+    answer: >-
+      Yes, you can withdraw cash at ATMs up to your cash limit, which is 30% of your credit limit. A cash advance
+      fee of 2.5% of the amount (minimum ₹500) applies, and interest at 3.75% per month is charged from the day of
+      withdrawal with no interest-free period. We recommend using cash advances only in emergencies.
+
+  - id: fees-over-limit
+    category: fees
+    card_slug: null
+    question: Is there an over-limit fee?
+    answer: >-
+      Nivara does not allow over-limit transactions unless you have opted in. If you opt in and exceed your limit,
+      an over-limit fee of 2.5% of the over-limit amount (minimum ₹500) applies. You can opt out anytime in the app.
+
+  - id: fees-gst
+    category: fees
+    card_slug: null
+    question: Is GST charged on credit card fees?
+    answer: >-
+      Yes. GST at 18% is charged on all fees, interest and charges, including joining fees, annual fees, late
+      payment fees and finance charges. Card fees quoted by Nivara exclude GST.
+
+  - id: fees-forex
+    category: fees
+    card_slug: null
+    question: What is the foreign currency markup fee?
+    answer: >-
+      International and foreign currency transactions attract a markup of 3.5% on Spark, Cashback+ and Everyday,
+      1.99% on Voyager and 0.99% on Signature, plus GST.
+
+  - id: fees-annual-waiver
+    category: fees
+    card_slug: null
+    question: How does the annual fee waiver work?
+    answer: >-
+      If your total spends in a card year (12 months from card issue) reach the waiver threshold, the next year's
+      annual fee is reversed automatically. Thresholds: Cashback+ ₹1.5 lakh, Everyday ₹2 lakh, Voyager ₹4 lakh and
+      Signature ₹10 lakh. Spark has no fees. Cash withdrawals, EMI conversions, rent payments and fees do not count
+      toward the threshold.
+
+  - id: fees-hidden-charges
+    category: fees
+    card_slug: null
+    question: Are there any hidden charges?
+    answer: >-
+      No. Every applicable fee and charge is listed in the Key Fact Statement you receive before applying and in the
+      Most Important Terms and Conditions. The main charges are the joining and annual fee, finance charges if you
+      carry a balance, late payment fee, cash advance fee and foreign currency markup. There is no charge for
+      card replacement due to fraud, for statements or for closing the card.
+
+  # ---------------- Rewards ----------------
+  - id: rewards-redemption
+    category: rewards
+    card_slug: null
+    question: How do I redeem reward points or cashback?
+    answer: >-
+      Cashback on Spark and Cashback+ is credited automatically to your statement within 30 days of the statement
+      date. Reward points on Everyday and Signature and air miles on Voyager can be redeemed in the Nivara app
+      for statement credit, vouchers, flights or hotels. The minimum redemption is 500 points.
+
+  - id: rewards-expiry
+    category: rewards
+    card_slug: null
+    question: Do reward points expire?
+    answer: >-
+      Reward points and air miles are valid for 3 years from the month they are earned. Cashback does not expire
+      because it is credited directly to your statement.
+
+  - id: rewards-exclusions
+    category: rewards
+    card_slug: null
+    question: Which transactions do not earn rewards?
+    answer: >-
+      Rewards are not earned on fuel, rent payments, wallet loads, cash withdrawals, EMI conversions, government
+      payments, insurance premiums above ₹10,000 per transaction, and fees or charges.
+
+  - id: rewards-voyager-miles
+    category: rewards
+    card_slug: voyager
+    question: How do Voyager air miles work?
+    answer: >-
+      Voyager earns 4 air miles per ₹100 on all eligible spends and 8 air miles per ₹100 on flights and hotels booked
+      through Nivara Travel. Miles transfer 1:1 to partner airline programmes within 3 working days. New cardholders
+      get 5,000 welcome miles on spending ₹50,000 within 60 days.
+
+  - id: rewards-cashback-cap
+    category: rewards
+    card_slug: cashback-plus
+    question: Is there a limit on Cashback+ cashback?
+    answer: >-
+      Cashback+ gives 5% cashback on online spends up to ₹1,500 per statement month, which you reach at ₹30,000 of
+      online spends. Above that, online spends earn 1%. Offline spends earn 1% with no cap.
+
+  - id: rewards-everyday-value
+    category: rewards
+    card_slug: everyday
+    question: What is the value of Everyday reward points?
+    answer: >-
+      Everyday earns 5 reward points per ₹100 on groceries and utility bills and 1 point per ₹100 on other spends.
+      Each point is worth ₹0.25 when redeemed against statement credit, so groceries and bills effectively return 1.25%.
+
+  # ---------------- Eligibility & documents ----------------
+  - id: eligibility-general
+    category: eligibility
+    card_slug: null
+    question: Who is eligible for a Nivara credit card?
+    answer: >-
+      Eligibility depends on the card and is based on your age, income, employment type and credit history. Every
+      application is subject to verification of your identity, income and credit bureau report. Meeting the basic
+      criteria does not guarantee approval or a particular credit limit.
+
+  - id: eligibility-documents
+    category: eligibility
+    card_slug: null
+    question: What documents do I need to apply?
+    answer: >-
+      You need identity proof and PAN, address proof, and income proof: the latest 3 salary slips or 6 months of
+      bank statements for salaried applicants, or the latest income tax return for self-employed applicants.
+      Documents are collected securely by our advisor or through the Nivara app during the application,
+      never over a phone call or chat.
+
+  - id: eligibility-cibil
+    category: eligibility
+    card_slug: null
+    question: What credit score do I need?
+    answer: >-
+      Spark does not need any credit history. Cashback+ and Everyday generally need a CIBIL score of 700 or above,
+      Voyager 750 or above, and Signature 780 or above. Your score is one of several factors in the decision.
+
+  - id: eligibility-no-credit-history
+    category: eligibility
+    card_slug: spark
+    question: Can I get a credit card if I have no credit history or no income?
+    answer: >-
+      Yes. Nivara Spark has an FD-backed option: open a Nivara fixed deposit of ₹20,000 or more and get a Spark card
+      with a limit of up to 90% of the FD amount, without income proof or credit history. The FD keeps earning
+      interest. Using the card and paying on time helps build your credit history.
+
+  - id: eligibility-students
+    category: eligibility
+    card_slug: spark
+    question: Can students get a Nivara credit card?
+    answer: >-
+      Students aged 18 or above can get the Nivara Spark card through the FD-backed option, which needs no income proof.
+
+  - id: eligibility-self-employed
+    category: eligibility
+    card_slug: null
+    question: Can self-employed people apply?
+    answer: >-
+      Yes. Self-employed applicants are eligible for all Nivara cards, subject to the card's income criteria, and
+      need to provide their latest income tax return as income proof.
+
+  - id: eligibility-cibil-impact
+    category: eligibility
+    card_slug: null
+    question: Will applying for a credit card affect my credit score?
+    answer: >-
+      Talking to us, checking indicative eligibility or requesting a callback does not affect your credit score.
+      When you submit a formal application, Nivara performs a credit bureau enquiry, which may have a small,
+      temporary effect. Avoid making many applications in a short period.
+
+  # ---------------- Application process ----------------
+  - id: application-process
+    category: application
+    card_slug: null
+    question: How does the application process work?
+    answer: >-
+      After you share your interest, a Nivara advisor calls you within 2 working days to complete the application,
+      collect documents securely and explain the Key Fact Statement. Once all documents are received, a decision is
+      usually made within 7 working days. The card is delivered within 7 working days of approval.
+
+  - id: application-status
+    category: application
+    card_slug: null
+    question: How can I track my application?
+    answer: >-
+      You can track your application with your reference number in the Nivara app or by calling the 24x7 helpline.
+      Your advisor will also update you by SMS at each stage.
+
+  - id: application-activation
+    category: application
+    card_slug: null
+    question: How do I activate my new card?
+    answer: >-
+      Activate your card in the Nivara app by setting a PIN. If a card is not activated within 30 days of issue,
+      Nivara will ask for your consent to activate it. Without your consent, the card is closed within 7 working days
+      at no cost.
+
+  - id: application-limit
+    category: application
+    card_slug: null
+    question: How is my credit limit decided?
+    answer: >-
+      Your credit limit is decided after verification, based on your income, existing obligations, credit history
+      and the card type. We cannot confirm a limit before the application is assessed. Nivara never increases your
+      limit without your explicit consent.
+
+  # ---------------- Billing & payments ----------------
+  - id: billing-interest-free
+    category: billing
+    card_slug: null
+    question: What is the interest-free period?
+    answer: >-
+      You get up to 50 interest-free days on purchases, from the transaction date to the payment due date, provided
+      you pay the full statement balance by the due date. Cash withdrawals do not get an interest-free period.
+
+  - id: billing-cycle-change
+    category: billing
+    card_slug: null
+    question: Can I change my billing cycle?
+    answer: >-
+      Yes. You can change your billing cycle date at least once through the Nivara app or helpline, to align it with
+      your salary date.
+
+  - id: billing-payment-methods
+    category: billing
+    card_slug: null
+    question: How can I pay my credit card bill?
+    answer: >-
+      You can pay through the Nivara app, net banking, UPI, NEFT or IMPS, or set up autopay from any bank account for
+      the full amount or the minimum due. We recommend autopay for the full amount to avoid interest and late fees.
+
+  - id: billing-emi
+    category: emi
+    card_slug: null
+    question: Can I convert big purchases into EMIs?
+    answer: >-
+      Yes. Purchases of ₹2,500 or more can be converted into EMIs of 3, 6, 9, 12 or 24 months in the Nivara app at
+      an interest rate of 15% to 18% per annum, plus a one-time processing fee of 1% (minimum ₹199). Many partner
+      brands offer no-cost EMI.
+
+  # ---------------- Travel & lounge ----------------
+  - id: travel-lounge-access
+    category: travel
+    card_slug: null
+    question: Which cards give airport lounge access?
+    answer: >-
+      Nivara Voyager includes 8 complimentary domestic and 4 international lounge visits per year. Nivara Signature
+      includes unlimited domestic and international lounge access for the primary cardholder. Spark, Cashback+ and
+      Everyday do not include lounge access.
+
+  - id: travel-insurance
+    category: travel
+    card_slug: voyager
+    question: Does Voyager include travel insurance?
+    answer: >-
+      Yes. Voyager includes complimentary air accident cover up to ₹50 lakh and lost baggage cover up to ₹50,000 when
+      the ticket is bought with the card.
+
+  # ---------------- Card management ----------------
+  - id: manage-add-on
+    category: card_management
+    card_slug: null
+    question: Can I get add-on cards for family members?
+    answer: >-
+      Yes. Add-on cards are free for parents, spouse, siblings and children aged 18 or above. They share your credit
+      limit and you can set a separate spending limit for each. Spark allows 1 add-on card; other cards allow up to 3.
+
+  - id: manage-block-card
+    category: card_management
+    card_slug: null
+    question: What should I do if my card is lost or stolen?
+    answer: >-
+      Block the card immediately in the Nivara app or by calling the 24x7 helpline. A replacement card is issued free
+      of charge. You have zero liability for fraudulent transactions reported within 3 days.
+
+  - id: manage-close-card
+    category: card_management
+    card_slug: null
+    question: How do I close my credit card?
+    answer: >-
+      You can request closure anytime through the app, helpline or email. Once all dues are cleared, Nivara closes
+      the card within 7 working days at no charge. If closure is delayed beyond that because of us, we pay you ₹500 per day of delay.
+
+  - id: manage-limit-controls
+    category: card_management
+    card_slug: null
+    question: Can I control where my card is used?
+    answer: >-
+      Yes. In the Nivara app you can turn online, international, contactless and ATM usage on or off and set
+      separate limits for each.
+
+  # ---------------- Security & fraud ----------------
+  - id: security-otp
+    category: security
+    card_slug: null
+    question: Will Nivara ever ask for my OTP, CVV or PIN?
+    answer: >-
+      Never. Nivara staff, advisors and this assistant will never ask for your OTP, CVV, PIN, password or full card
+      number. If anyone asks for them, do not share, and report it to the helpline.
+
+  - id: security-disputes
+    category: security
+    card_slug: null
+    question: How do I dispute a transaction?
+    answer: >-
+      Raise a dispute in the Nivara app within 30 days of the statement date. A temporary credit is usually given
+      within 10 days while we investigate, and most disputes are resolved within 45 days.
+
+  - id: security-data-privacy
+    category: privacy
+    card_slug: null
+    question: How does Nivara use my personal data?
+    answer: >-
+      Your details are used only to assess and service your credit card application and to contact you with your
+      consent. Conversations with this assistant are stored as text transcripts for 30 days for quality and are
+      then deleted. No audio is recorded. We never sell your data.
+
+  # ---------------- Responsible borrowing ----------------
+  - id: responsible-debt
+    category: responsible_use
+    card_slug: null
+    question: I am worried a credit card will get me into debt.
+    answer: >-
+      A credit card is cost-free if you pay the full balance every month. To stay in control: set autopay for the
+      full amount, use the app's spending alerts and limits, and keep usage below 30% of your limit. You can lower
+      your limit or turn off categories anytime. If you ever have trouble paying, our helpline can set up an EMI plan.
+
+  - id: responsible-multiple-cards
+    category: responsible_use
+    card_slug: null
+    question: I already have a credit card. Why would I need another?
+    answer: >-
+      Many people use a second card to earn better rewards in categories where their current card is weak, such as
+      online shopping, travel or groceries, or as a backup. A second card also increases your total available credit,
+      which can lower your credit utilisation if you pay on time.

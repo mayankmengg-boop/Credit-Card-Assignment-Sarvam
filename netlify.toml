@@ -1,0 +1,18 @@
+# Netlify build for the React SPA. See DEPLOYMENT.md, step 5.
+# Required site environment variable: BACKEND_URL=https://<your-backend>.onrender.com
+[build]
+  base = "frontend"
+  command = "npm run build && node scripts/netlify-redirects.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# The /api/* → backend proxy is written to dist/_redirects at build time (from BACKEND_URL), and Netlify
+# applies _redirects before the rules below. Only /api is proxied, so /internal is not reachable here.
+
+# Client-side routes (/call, /admin/...) fall back to the SPA.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -42,6 +42,7 @@ The SPA calls `/api/v1/...` on its own origin. The backend uses a `SameSite=Lax`
 | [render.yaml](render.yaml) | Render | Blueprint for the backend: Docker build from the repo root, free plan, Singapore region, health check, environment variable list |
 | [netlify.toml](netlify.toml) | Netlify | Builds `frontend/`, writes the `/api` proxy rule from `BACKEND_URL`, SPA fallback |
 | [Dockerfile](Dockerfile) (repo root) | `lk agent create` / `lk agent deploy` | Agent image for LiveKit Cloud. The `lk` CLI always builds `./Dockerfile` and uses the current directory as the build context, so this file lives at the root. Compose still uses `agent/Dockerfile` |
+| [requirements.txt](requirements.txt) (repo root) | `lk agent deploy`, root Dockerfile | Installs `./agent`. The `lk` CLI also refuses to deploy from a directory without a Python/Node manifest, and this file is that manifest |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | backend | Connection pool size. The default is 5 + 5, which fits Supabase's free session pooler (~15 connections) |
 | `$PORT` | backend entrypoint | uvicorn listens on `$PORT` when the host sets it, and on 8000 otherwise |
 
@@ -144,6 +145,8 @@ Add every environment variable from the blueprint. Generate the two secrets your
 
 3. Create and deploy the agent **from the repo root**. The CLI builds the root [Dockerfile](Dockerfile) with the repo as context:
 
+   > Do **not** run `lk` inside `agent/`. It would build `agent/Dockerfile` (the local Docker Compose image) without the `ai/` folder, and the build fails with `"/ai/...": not found`.
+
    ```bash
    lk agent create --secrets-file .env.agent
    ```
@@ -218,10 +221,13 @@ If any step fails, see the troubleshooting section below.
 |---|---|---|
 | `403 csrf_failed` on login or sign-up | `FRONTEND_ORIGIN` doesn't exactly match the site URL (trailing slash, http vs https, preview URL) | Set it to `https://<site>.netlify.app` exactly. Use the production URL, not a deploy-preview URL |
 | Logged in, but the next page says you're logged out | Opening the backend directly on `onrender.com`, or `COOKIE_SECURE` not `true` | Always use the Netlify URL; check `COOKIE_SECURE=true` |
+| Backend deploy fails: `ModuleNotFoundError: No module named 'psycopg2'` | `DATABASE_URL` starts with `postgresql://` or `postgres://`, so SQLAlchemy picks the psycopg2 driver, which isn't installed | Use `postgresql+asyncpg://...`. Since the fix below, the backend also rewrites the plain form itself, so redeploying the latest commit is enough |
 | Backend deploy fails: `Network is unreachable` / connection timeout | Using the direct `db.<ref>.supabase.co` host (IPv6 only) | Use the **session pooler** URL |
 | `prepared statement "..." does not exist` | Using the transaction pooler (port 6543) | Switch to the session pooler (port 5432) |
 | `remaining connection slots are reserved` / pool errors | Pool larger than the free pooler allows | Keep `DB_POOL_SIZE` + `DB_MAX_OVERFLOW` at about 10 or less |
 | `permission denied to create extension "vector"` | Extension not enabled | Enable `vector` under Database → Extensions, then redeploy |
+| Agent build: `"/ai/datasets/eval_scenarios.yaml": not found` / `"/ai/evaluators": not found` | `lk agent create` was run inside `agent/`, so it built `agent/Dockerfile` without the `ai/` folder | Move `agent/livekit.toml` (and `agent/.env.agent`) to the repo root, delete the generated `agent/.dockerignore`, then run `lk agent deploy` from the root. Don't run `create` again: that makes a second agent |
+| `lk agent deploy`: `no agent project detected in the current directory` | No `requirements.txt`/`pyproject.toml` in the directory `lk` runs in | Run from the repo root and make sure the root [requirements.txt](requirements.txt) exists (it's part of the repo) |
 | Call starts but Aria never joins | Agent in a different LiveKit project, `AGENT_NAME` mismatch, or agent not running | `lk agent status`; check the backend's `LIVEKIT_*` values belong to the same project as `lk cloud auth`; `AGENT_NAME=nivara-sales` on both sides |
 | Agent logs show `401` from `/internal/v1` | `INTERNAL_API_TOKEN` differs between Render and the agent | Copy the Render value into `.env.agent`, then `lk agent update-secrets --secrets-file .env.agent --overwrite` |
 | Agent logs show timeouts calling the backend | Backend asleep, or `BACKEND_INTERNAL_URL` wrong | Check the URL is `https://<backend>.onrender.com`, with no `/internal` suffix |

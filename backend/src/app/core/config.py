@@ -1,8 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,6 +63,16 @@ class Settings(BaseSettings):
 
     datasets_dir: Path = Path(__file__).resolve().parents[4] / "ai" / "datasets"
 
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, v: str) -> str:
+        """Accept the plain URLs hosts hand out (Supabase, Render, Heroku-style) and run them on asyncpg.
+
+        `postgres://` / `postgresql://` would make SQLAlchemy pick psycopg2, which is not installed, and
+        asyncpg takes `ssl=` where libpq URLs carry `sslmode=`.
+        """
+        return normalize_database_url(v)
+
     @property
     def admin_email_set(self) -> set[str]:
         return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
@@ -77,6 +88,22 @@ class Settings(BaseSettings):
     @property
     def call_max_seconds(self) -> int:
         return self.call_max_minutes * 60
+
+
+_SYNC_PREFIXES = ("postgres://", "postgresql://", "postgresql+psycopg2://", "postgresql+psycopg://")
+
+
+def normalize_database_url(url: str) -> str:
+    url = url.strip()
+    for prefix in _SYNC_PREFIXES:
+        if url.startswith(prefix):
+            url = "postgresql+asyncpg://" + url[len(prefix) :]
+            break
+    if not url.startswith("postgresql+asyncpg://") or "?" not in url:
+        return url
+    base, query = url.split("?", 1)
+    params = [("ssl" if k == "sslmode" else k, v) for k, v in parse_qsl(query, keep_blank_values=True)]
+    return f"{base}?{urlencode(params)}" if params else base
 
 
 @lru_cache

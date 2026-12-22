@@ -1,4 +1,6 @@
 # Build context: repository root (needs ai/prompts). See docker-compose.yml.
+# Local compose and evals only. For LiveKit Cloud, run `lk agent create` / `lk agent deploy` from the repo
+# ROOT, which builds ../Dockerfile. Running lk inside agent/ builds this file without ai/ and fails.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

@@ -1,0 +1,4 @@
+# Agent worker dependencies for the LiveKit Cloud image (root Dockerfile). `lk agent deploy` also needs a
+# project manifest in the directory it runs from, and this is it. The real dependency list is in
+# agent/pyproject.toml; backend and frontend have their own and don't use this file.
+./agent
